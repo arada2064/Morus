@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>モールス信号</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2efe9; --surface:#ffffff; --surface2:#e9e4d8; --ink:#1a1e24; --muted:#6b7280; --line:#ddd6c7;
+  --amber:#d97706; --amber2:#b45309; --teal:#0f766e; --red:#dc2626;
+  --key-bg:#1a1e24; --key-ink:#fff7e6;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#12161d; --surface:#1c222c; --surface2:#252d3a; --ink:#f1f0eb; --muted:#9aa3af; --line:#323b4a; --key-bg:#f59e0b; --key-ink:#1a1200; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Kaku Gothic New",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,[role="button"],select,input{font-family:inherit}
+button{min-height:44px;cursor:pointer}
+.mono{font-family:"IBM Plex Mono",monospace}
+.wrap{max-width:860px;margin:0 auto;padding:14px 14px 90px}
+/* top status */
+.topbar{display:flex;align-items:center;gap:12px;padding:6px 0 12px}
+.top-info{flex:1;min-width:0}
+.top-info h1{font-size:22px;line-height:1;margin:2px 0 4px;font-weight:900;letter-spacing:.02em}
+.top-info p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+/* tabs */
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--surface);border:1px solid var(--line);padding:6px;border-radius:14px;position:sticky;top:10px;z-index:20}
+.tabs button{border:0;background:transparent;border-radius:10px;font-weight:700;font-size:13px;padding:8px 2px;color:var(--muted)}
+.tabs button.active{background:var(--ink);color:var(--bg)}
+.panel{display:none;margin-top:16px}
+.panel.active{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 6px}
+.card h3{font-size:14px;margin:16px 0 8px}
+.label{font-size:11px;letter-spacing:.14em;font-weight:900;color:var(--amber2);text-transform:uppercase;margin-bottom:8px}
+@media (prefers-color-scheme: dark){.label{color:#fbbf24}}
+textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:12px;font-size:17px;line-height:1.6;resize:vertical;min-height:76px}
+textarea:focus{outline:2px solid var(--amber);border-color:transparent}
+.seg{display:flex;background:var(--surface2);border-radius:999px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;border-radius:999px;font-weight:700;font-size:13px;padding:6px}
+.seg button.active{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.15);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;min-height:36px}
+.morse-out{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;min-height:62px}
+.morse-chip{border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center;min-width:52px;background:var(--bg)}
+.morse-chip b{display:block;font-size:15px}
+.morse-chip span{font-family:"IBM Plex Mono",monospace;font-size:15px;letter-spacing:2px;color:var(--amber2);font-weight:700}
+.morse-chip.playing{border-color:var(--amber);background:#fef3c7;color:#111}
+@media (prefers-color-scheme: dark){.morse-chip.playing{background:#3a2a05}}
+.morse-line{font-family:"IBM Plex Mono",monospace;font-size:19px;line-height:1.7;word-break:break-all;background:var(--ink);color:#fde68a;padding:14px;border-radius:12px;margin-top:10px;min-height:56px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:800;padding:10px 16px;font-size:14px}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:white}
+.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.teal{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn:disabled{opacity:.45}
+/* key */
+.key-area{text-align:center;padding:10px 0 4px}
+.telegraph{width:100%;max-width:420px;height:148px;margin:0 auto;border-radius:20px;background:var(--key-bg);color:var(--key-ink);border:0;font-weight:900;position:relative;box-shadow:0 10px 0 color-mix(in srgb, var(--key-bg) 55%, black);user-select:none;-webkit-user-select:none;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.telegraph:active,.telegraph.pressed{transform:translateY(6px);box-shadow:0 4px 0 color-mix(in srgb, var(--key-bg) 55%, black);background:var(--amber)}
+.telegraph .big{font-size:28px;letter-spacing:.08em}
+.telegraph .small{font-size:12px;opacity:.85;font-weight:700}
+.buffer{font-family:"IBM Plex Mono",monospace;font-size:32px;letter-spacing:6px;min-height:48px;font-weight:700;color:var(--amber2)}
+.decoded{font-size:22px;line-height:1.6;min-height:64px;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:12px;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.cell{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 4px;text-align:center}
+.cell b{font-size:18px;display:block}
+.cell span{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--amber2);font-weight:700;letter-spacing:1px}
+/* settings — sound toggle */
+.toggle-list{display:grid;gap:10px;margin-top:12px}
+.toggle-card{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;background:var(--bg);min-height:72px}
+.toggle-card.is-on{border-color:var(--amber);background:color-mix(in srgb, var(--amber) 9%, var(--bg))}
+.toggle-card .t-main{flex:1;min-width:0}
+.toggle-card .t-title{font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.toggle-card .t-desc{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
+.t-state{font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;background:var(--surface2);letter-spacing:.04em}
+.toggle-card.is-on .t-state{background:var(--amber);color:#fff}
+.switch{position:relative;width:58px;height:34px;flex-shrink:0;display:inline-block}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.switch .track{position:absolute;inset:0;background:#cbd5e1;border-radius:999px;transition:.18s}
+@media (prefers-color-scheme: dark){.switch .track{background:#334155}}
+.switch .track:before{content:"";position:absolute;width:26px;height:26px;left:4px;top:4px;background:#fff;border-radius:50%;transition:.18s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.switch input:checked + .track{background:var(--amber)}
+.switch input:checked + .track:before{transform:translateX(24px)}
+.switch input:focus-visible + .track{outline:2px solid var(--teal);outline-offset:2px}
+/* tone type — normal / colorbar */
+.tone-list{display:grid;gap:10px;margin-top:10px}
+.tone-card{display:flex;flex-direction:column;gap:10px;text-align:left;border:1.5px solid var(--line);border-radius:14px;padding:14px;background:var(--bg);width:100%}
+.tone-card.is-selected{border-color:var(--amber);background:color-mix(in srgb, var(--amber) 9%, var(--bg))}
+.tone-title{font-size:15.5px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tone-desc{display:block;margin-top:3px;font-size:12.5px;color:var(--muted);line-height:1.6;font-weight:500}
+.tone-card .t-state{background:var(--surface2)}
+.tone-card.is-selected .t-state{background:var(--amber);color:#fff}
+.colorbars{border-radius:8px;overflow:hidden;border:1px solid rgba(0,0,0,.25)}
+.colorbars .row{display:flex;height:26px}
+.colorbars .row.small{height:12px}
+.colorbars i{flex:1;display:block}
+.wave-preview{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.wave-preview svg{flex-shrink:0;display:block}
+.wave-preview span{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.freq-disabled{opacity:.45}
+.freq-disabled input{pointer-events:none}
+input[type=range]{width:100%;accent-color:var(--amber);height:36px}
+.slider-row{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-top:10px}
+.slider-row span:last-child{font-family:"IBM Plex Mono",monospace;color:var(--amber2)}
+.note{font-size:12.5px;color:var(--muted);line-height:1.7}
+@media(max-width:560px){.tabs button{font-size:12px} .top-info h1{font-size:20px}}
+.badge{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--surface2)}
+.badge.ng{background:#fee2e2;color:#991b1b}
+@media (prefers-color-scheme: dark){.badge.ng{background:#450a0a;color:#fca5a5}}
+.footer{text-align:center;font-size:12px;color:var(--muted);padding:18px 0 0;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="top-info">
+      <h1>・－　モールス信号</h1>
+      <p>打って、聴いて、覚える。テキスト変換・手打ちキーで遊べる、音だけの電鍵アプリです。</p>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="画面切り替え">
+    <button class="active" data-tab="key">打鍵</button>
+    <button data-tab="send">送信</button>
+    <button data-tab="chart">一覧</button>
+    <button data-tab="settings">設定</button>
+  </nav>
+
+  <!-- SEND -->
+  <section class="panel" id="panel-send">
+    <div class="card">
+      <div class="label">Encode — テキストをモールスに</div>
+      <div class="seg" id="langSeg">
+        <button class="active" data-lang="en">欧文 A–Z・数字</button>
+        <button data-lang="ja">和文 カナ</button>
+      </div>
+      <div style="height:10px"></div>
+      <textarea id="inputText" placeholder="ここに文字を入力 — 例： SOS / HELLO">SOS</textarea>
+      <div class="chips">
+        <button data-phrase="SOS">SOS</button>
+        <button data-phrase="HELLO WORLD">HELLO WORLD</button>
+        <button data-phrase="CQ CQ">CQ CQ</button>
+        <button data-phrase="ありがとう">ありがとう</button>
+        <button data-phrase="こんにちは">こんにちは</button>
+        <button data-phrase="73">73（さようなら）</button>
+      </div>
+      <div class="morse-line" id="morseLine">・・・ －－－ ・・・</div>
+      <div class="morse-out" id="morseChips"></div>
+      <div class="controls">
+        <button class="btn primary" id="playBtn">▶ 再生する</button>
+        <button class="btn" id="stopBtn" disabled>■ 停止</button>
+        <button class="btn" id="copyBtn">モールスをコピー</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>再生スピード（送信タブ用）</h2>
+      <div class="slider-row"><span>速度</span><span id="wpmLabel">18 WPM</span></div>
+      <input type="range" id="wpmRange" min="8" max="32" value="18">
+      <p class="note">WPM = 1分間に打てる単語数。初心者は 12〜18 WPM がおすすめです。設定タブでも同じ速度が使われます。</p>
+    </div>
+  </section>
+
+  <!-- KEY -->
+  <section class="panel active" id="panel-key">
+    <div class="card">
+      <div class="label">Telegraph Key — 手打ちで入力</div>
+      <h2>キーを押してモールスを打とう</h2>
+      <p class="note">短く押すと「・（トン）」、長く押すと「－（ツー）」。ボタンを離してから<span id="letterDelayNote">0.5</span>秒経つと1文字に変換されます（設定タブで0.1〜1秒に変更できます）。押している間、信号音が鳴ります。</p>
+      <div class="buffer" id="keyBuffer">　</div>
+      <div class="decoded" id="keyDecoded">ここに解読結果が表示されます</div>
+      <div class="key-area">
+        <button class="telegraph" id="keyBtn" aria-label="モールスキー">
+          <span class="big">・－ 電鍵キー</span>
+          <span class="small">押している間 信号ON — 短く＝・　長く＝－</span>
+        </button>
+      </div>
+      <div class="controls" style="justify-content:center">
+        <button class="btn" id="keyClear">クリア</button>
+        <button class="btn" id="keySpace">スペース</button>
+        <button class="btn" id="keyBack">1文字削除</button>
+        <button class="btn dark" id="keyCopy">結果をコピー</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHART -->
+  <section class="panel" id="panel-chart">
+    <div class="card">
+      <div class="label">Chart — 符号一覧</div>
+      <h2>タップするとその文字を再生します</h2>
+      <div class="seg" id="chartSeg" style="margin:10px 0 14px">
+        <button class="active" data-chart="en">欧文 A–Z・数字</button>
+        <button data-chart="ja">和文 カナ</button>
+      </div>
+      <div class="grid" id="chartGrid"></div>
+      <p class="note" style="margin-top:12px">欧文モールスは国際モールス、和文は日本独自の和文モールスです。和文の「゛（濁点）」「゜（半濁点）」「ー（長音）」は文字の後に続けて打ちます。</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="panel" id="panel-settings">
+    <div class="card">
+      <div class="label">Settings — 音の設定</div>
+      <h2>音の ON / OFF</h2>
+      <p class="note">信号音のON・OFFだけを切り替えます。送信・打鍵・一覧すべてに即時反映されます。</p>
+
+      <div class="toggle-list" id="toggleList">
+        <label class="toggle-card is-on" id="card-sound">
+          <span class="t-main">
+            <span class="t-title">🔊 音 <span class="t-state" id="state-sound">ON</span></span>
+            <span class="t-desc">スピーカーから「ピー」という信号音を鳴らします。周波数と音量は下で調整できます。</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="toggleSound" checked aria-label="音のオンオフ"><span class="track"></span></span>
+        </label>
+      </div>
+
+      <div class="controls" style="margin-top:12px">
+        <button class="btn" id="resetOutputs">初期設定に戻す</button>
+      </div>
+      <p class="note" style="margin-top:8px">初期設定は <b>音：ON</b>、音色：サイン波（いつものモールス音）、速度 18 WPM、周波数 600 Hz、音量 70%、打鍵判定 240 ms、文字変換までの時間 0.5 秒 です。</p>
+    </div>
+
+    <div class="card">
+      <h2>音の細かい設定</h2>
+
+      <h3 style="margin-top:4px">打鍵音・音色を選ぶ</h3>
+      <p class="note" style="margin-top:-2px">打鍵キーを押したときの音、送信の再生音、一覧の再生音の種類です。タップすると短い音で試聴できます。打鍵・送信・一覧のすべてにすぐ反映されます。</p>
+      <div class="tone-list" role="radiogroup" aria-label="音色の選択">
+        <button type="button" class="tone-card is-selected" id="tone-sine" data-tone="sine" role="radio" aria-checked="true">
+          <span>
+            <span class="tone-title">サイン波 — いつものモールス音 <span class="t-state" id="state-tone-sine">選択中</span></span>
+            <span class="tone-desc">やわらかい「ピー」という定番のビープ音。耳にやさしく、長く聴いても疲れにくい音です。下のスライダーで高さ（350〜3000 Hz）を自由に変えられます。</span>
+          </span>
+          <span class="wave-preview" aria-hidden="true"><svg width="72" height="22" viewBox="0 0 72 22"><path d="M2 11 Q11 1 20 11 T38 11 T56 11 T74 11" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/></svg><span>SINE</span></span>
+        </button>
+        <button type="button" class="tone-card" id="tone-triangle" data-tone="triangle" role="radio" aria-checked="false">
+          <span>
+            <span class="tone-title">三角波 — まるい電子音 <span class="t-state" id="state-tone-triangle">選択する</span></span>
+            <span class="tone-desc">サイン波より少し明るく、角の取れた電子音。「ポー」という感じで、打鍵音にするとやわらかく聞き取りやすいです。周波数はスライダーで変えられます。</span>
+          </span>
+          <span class="wave-preview" aria-hidden="true"><svg width="72" height="22" viewBox="0 0 72 22"><path d="M2 18 L11 4 L20 18 L29 4 L38 18 L47 4 L56 18 L65 4 L72 14" fill="none" stroke="#0f766e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg><span>TRIANGLE</span></span>
+        </button>
+        <button type="button" class="tone-card" id="tone-square" data-tone="square" role="radio" aria-checked="false">
+          <span>
+            <span class="tone-title">矩形波 — レトロなブザー音 <span class="t-state" id="state-tone-square">選択する</span></span>
+            <span class="tone-desc">昔のゲーム機や電子ブザーのような「ピッ」というはっきりした音。打鍵のオン／オフが分かりやすく、小さい音量でも聞き取りやすいです。音量は自動で少し抑えてあります。周波数はスライダーで変えられます。</span>
+          </span>
+          <span class="wave-preview" aria-hidden="true"><svg width="72" height="22" viewBox="0 0 72 22"><path d="M2 18 V4 H16 V18 H30 V4 H44 V18 H58 V4 H70" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linejoin="round"/></svg><span>SQUARE</span></span>
+        </button>
+        <button type="button" class="tone-card" id="tone-sawtooth" data-tone="sawtooth" role="radio" aria-checked="false">
+          <span>
+            <span class="tone-title">ノコギリ波 — 強いバズ音 <span class="t-state" id="state-tone-sawtooth">選択する</span></span>
+            <span class="tone-desc">バリッとした倍音の多い強い音。周りが騒がしくても埋もれにくい打鍵音です。音量は自動で少し抑えてあります。周波数はスライダーで変えられます。</span>
+          </span>
+          <span class="wave-preview" aria-hidden="true"><svg width="72" height="22" viewBox="0 0 72 22"><path d="M2 18 L16 4 V18 L30 4 V18 L44 4 V18 L58 4 V18 L70 6" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg><span>SAWTOOTH</span></span>
+        </button>
+        <button type="button" class="tone-card" id="tone-softclick" data-tone="softclick" role="radio" aria-checked="false">
+          <span>
+            <span class="tone-title">やわらかクリック — 低めの丸い音 <span class="t-state" id="state-tone-softclick">選択する</span></span>
+            <span class="tone-desc">三角波に少しだけ倍音を足した、低めで丸い音。打鍵音にすると「トン」という落ち着いた感じになります。周波数を変えると高さも変わりますが、少し低めに鳴ります。</span>
+          </span>
+          <span class="wave-preview" aria-hidden="true"><svg width="72" height="22" viewBox="0 0 72 22"><path d="M2 14 Q11 4 20 12 T38 12 T56 10 T74 12" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linecap="round"/></svg><span>SOFT</span></span>
+        </button>
+        <button type="button" class="tone-card" id="tone-colorbar" data-tone="colorbar" role="radio" aria-checked="false">
+          <span>
+            <span class="tone-title">カラーバーの音 <span class="t-state" id="state-tone-colorbar">選択する</span></span>
+            <span class="tone-desc">テレビのカラーバー（テストパターン）に付随する基準トーン。<b>1 kHz（1000 Hz）のサイン波</b>で、選ぶと周波数は 1000 Hz 固定になります。キリッとした「ピーー」というテスト音です。</span>
+          </span>
+          <span class="colorbars" aria-hidden="true">
+            <span class="row"><i style="background:#c0c0c0"></i><i style="background:#c0c000"></i><i style="background:#00c0c0"></i><i style="background:#00c000"></i><i style="background:#c000c0"></i><i style="background:#c00000"></i><i style="background:#0000c0"></i></span>
+            <span class="row small"><i style="background:#0000c0"></i><i style="background:#131313"></i><i style="background:#c000c0"></i><i style="background:#131313"></i><i style="background:#00c0c0"></i><i style="background:#131313"></i><i style="background:#c0c0c0"></i></span>
+          </span>
+        </button>
+      </div>
+      <p class="note" id="toneNote" style="margin-top:10px">現在：<b>サイン波 — いつものモールス音</b>（周波数は下のスライダーで調整）</p>
+
+      <div id="freqControl">
+        <div class="slider-row"><span>周波数（音の高さ）</span><span id="freqLabel">600 Hz</span></div>
+        <input type="range" id="freqRange" min="350" max="3000" step="10" value="600">
+      </div>
+      <div class="slider-row"><span>音量</span><span id="volLabel">70%</span></div>
+      <input type="range" id="volRange" min="10" max="100" value="70">
+      <div class="slider-row"><span>速度</span><span id="wpmLabel2">18 WPM</span></div>
+      <input type="range" id="wpmRange2" min="8" max="32" value="18">
+      <div class="controls">
+        <button class="btn primary" id="testSound">テスト再生（SOS）</button>
+        <button class="btn" id="testColorbar">カラーバー音を2秒聴く（1 kHz）</button>
+      </div>
+      <p class="note">音色カードをタップしても短い音で試聴できます。「テスト再生（SOS）」は今選んでいる音色で鳴ります。「カラーバー音を2秒聴く」は、選んでいなくても 1 kHz の音をそのまま試聴できます。打鍵キーも同じ音色で鳴ります。</p>
+    </div>
+
+    <div class="card">
+      <h2>打鍵キーの設定</h2>
+      <div class="slider-row"><span>・と－の境目（長押し判定）</span><span id="keyThLabel">240 ms</span></div>
+      <input type="range" id="keyThRange" min="150" max="400" step="10" value="240">
+      <p class="note">これより短く押すと「・」、長く押すと「－」になります。押しにくい場合は数値を大きくしてください。</p>
+      <div class="slider-row"><span>文字に変換するまでの時間（キーを離してから）</span><span id="letterDelayLabel">0.5 秒</span></div>
+      <input type="range" id="letterDelayRange" min="100" max="1000" step="100" value="500">
+      <p class="note">キーを離してからこの時間が経つと、それまで打った ・と－ が1文字に変換されます。0.1〜1秒の間で0.1秒きざみに変えられます。短くするとテンポよく打てますが、次の符号を打ち始めるまでの間隔も短くなります。</p>
+      <h3>設定の扱いについて</h3>
+      <p class="note">音のON・OFF、音色（サイン波／三角波／矩形波／ノコギリ波／やわらかクリック／カラーバー）、速度・周波数・音量・打鍵判定・文字変換までの時間（0.1〜1秒）はすべての画面（送信・打鍵・一覧）に共通で適用されます。カラーバーの音を選んだときだけ、周波数は基準トーンの 1 kHz（1000 Hz）固定になります。それ以外の音色は 350〜3000 Hz の範囲で変えられます。音は端末のスピーカー／イヤホンから出ます。マナーモード中は iPhone では音が出ない場合があるのでご注意ください。</p>
+    </div>
+  </section>
+
+  <p class="footer">・－－・　モールス信号で遊ぼう<br>© 小池</p>
+</div>
+
+<script>
+var EN={"A":".-","B":"-...","C":"-.-.","D":"-..","E":".","F":"..-.","G":"--.","H":"....","I":"..","J":".---","K":"-.-","L":".-..","M":"--","N":"-.","O":"---","P":".--.","Q":"--.-","R":".-.","S":"...","T":"-","U":"..-","V":"...-","W":".--","X":"-..-","Y":"-.--","Z":"--..","1":".----","2":"..---","3":"...--","4":"....-","5":".....","6":"-....","7":"--...","8":"---..","9":"----.","0":"-----",".":".-.-.-",",":"--..--","?":"..--..","!":"-.-.--","/":"-..-.","(":"-.--.",")":"-.--.-",":":"---...","=":"-...-","+":".-.-.","-":"-....-"};
+var JA={"ア":"--.--","イ":".-","ウ":"..-","エ":"-.---","オ":".-...","カ":".-..","キ":"-.-..","ク":"...-","ケ":"-.--","コ":"----","サ":"-.-.-","シ":"--.-.","ス":"---.-","セ":".---.","ソ":"---.","タ":"-.","チ":"..-.","ツ":".--.","テ":".-.--","ト":"..-..","ナ":".-.","ニ":"-.-.","ヌ":"....","ネ":"--.-","ノ":"..--","ハ":"-...","ヒ":"--..-","フ":"--..","ヘ":".","ホ":"-..","マ":"-..-","ミ":"..-.-","ム":"-","メ":"-...-","モ":"-..-.","ヤ":".--","ユ":"-..--","ヨ":"--","ラ":".-.","リ":"--.","ル":"-.--.","レ":"---","ロ":".-.-","ワ":"-.-","ヲ":".---","ン":".-.-.","゛":"..","゜":"..--.","ー":".--.-","、":".-.-.-","（":"-.--.-","）":"-.-..-"};
+var REV_EN={},REV_JA={}; Object.keys(EN).forEach(function(k){REV_EN[EN[k]]=k}); Object.keys(JA).forEach(function(k){REV_JA[JA[k]]=k});
+
+/* 設定：音のON/OFFと音まわりの数値だけ */
+var COLORBAR_FREQ=1000;
+var TONES={
+  sine:{label:"サイン波 — いつものモールス音",wave:"sine",gain:1,freqScale:1},
+  triangle:{label:"三角波 — まるい電子音",wave:"triangle",gain:0.9,freqScale:1},
+  square:{label:"矩形波 — レトロなブザー音",wave:"square",gain:0.5,freqScale:1},
+  sawtooth:{label:"ノコギリ波 — 強いバズ音",wave:"sawtooth",gain:0.42,freqScale:1},
+  softclick:{label:"やわらかクリック — 低めの丸い音",wave:"triangle",gain:0.9,freqScale:0.75,harmonic:true},
+  colorbar:{label:"カラーバーの音",wave:"sine",gain:1,freqScale:1}
+};
+var TONE_KEYS=Object.keys(TONES);
+var DEFAULTS={wpm:18,freq:600,vol:0.7,keyTh:240,letterDelay:500,tone:"sine"};
+var state={lang:"en", sound:true, toneType:DEFAULTS.tone, wpm:DEFAULTS.wpm, freq:DEFAULTS.freq, vol:DEFAULTS.vol, keyTh:DEFAULTS.keyTh, letterDelay:DEFAULTS.letterDelay, playing:false, stopFlag:false};
+var toneOverride=null;
+
+var audioCtx=null, osc=null, gainNode=null, osc2=null, gainNode2=null;
+function ensureAudio(){ if(!audioCtx){ var AC=window.AudioContext||window.webkitAudioContext; if(AC) audioCtx=new AC(); } if(audioCtx && audioCtx.state==="suspended") audioCtx.resume(); }
+function effectiveToneKey(){
+  var t = toneOverride || state.toneType;
+  if(t==="normal") t="sine";
+  return TONES[t] ? t : "sine";
+}
+function toneDef(){ return TONES[effectiveToneKey()]; }
+function effectiveFreq(){
+  var k=effectiveToneKey();
+  if(k==="colorbar") return COLORBAR_FREQ;
+  var d=TONES[k];
+  return Math.round(state.freq * (d.freqScale||1));
+}
+function effectiveWave(){ return toneDef().wave; }
+function signalOn(){
+  if(state.sound && audioCtx){
+    signalOff();
+    var d=toneDef();
+    osc=audioCtx.createOscillator(); gainNode=audioCtx.createGain();
+    osc.type=d.wave; osc.frequency.value=effectiveFreq();
+    gainNode.gain.setValueAtTime(state.vol*(d.gain||1),audioCtx.currentTime);
+    osc.connect(gainNode); gainNode.connect(audioCtx.destination); osc.start();
+    if(d.harmonic){
+      osc2=audioCtx.createOscillator(); gainNode2=audioCtx.createGain();
+      osc2.type="sine"; osc2.frequency.value=effectiveFreq()*2;
+      gainNode2.gain.setValueAtTime(state.vol*0.18,audioCtx.currentTime);
+      osc2.connect(gainNode2); gainNode2.connect(audioCtx.destination); osc2.start();
+    }
+  }
+}
+function signalOff(){
+  if(osc){ try{ var t=audioCtx.currentTime; if(gainNode) gainNode.gain.setTargetAtTime(0,t,0.01); osc.stop(t+0.05);}catch(e){} osc=null; }
+  if(osc2){ try{ var t2=audioCtx.currentTime; if(gainNode2) gainNode2.gain.setTargetAtTime(0,t2,0.01); osc2.stop(t2+0.05);}catch(e){} osc2=null; }
+}
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+function unitMs(){ return 1200/state.wpm; }
+
+function syncToggleUI(){
+  var on=!!state.sound;
+  document.getElementById("toggleSound").checked=on;
+  document.getElementById("card-sound").classList.toggle("is-on",on);
+  document.getElementById("state-sound").textContent= on ? "ON" : "OFF";
+}
+function syncToneUI(){
+  var current = TONES[state.toneType] ? state.toneType : "sine";
+  var isBar = current==="colorbar";
+  TONE_KEYS.forEach(function(k){
+    var card=document.getElementById("tone-"+k);
+    var st=document.getElementById("state-tone-"+k);
+    var sel = k===current;
+    if(card){ card.classList.toggle("is-selected",sel); card.setAttribute("aria-checked", String(sel)); }
+    if(st) st.textContent = sel ? "選択中" : "選択する";
+  });
+  var fc=document.getElementById("freqControl");
+  if(fc) fc.classList.toggle("freq-disabled",isBar);
+  var fr=document.getElementById("freqRange"); if(fr) fr.disabled=isBar;
+  var fl=document.getElementById("freqLabel");
+  if(fl) fl.textContent = isBar ? "1000 Hz（カラーバー固定）" : state.freq+" Hz";
+  var note=document.getElementById("toneNote");
+  if(note){
+    if(isBar) note.innerHTML = "現在：<b>カラーバーの音</b>（1 kHz / 1000 Hz サイン波・固定）";
+    else if(current==="softclick") note.innerHTML = "現在：<b>やわらかクリック — 低めの丸い音</b>（設定した周波数より少し低めに鳴ります）";
+    else note.innerHTML = "現在：<b>"+TONES[current].label+"</b>（周波数は下のスライダーで調整）";
+  }
+}
+var previewTimer=null;
+function previewTone(){
+  if(!state.sound) return;
+  if(previewTimer){ clearTimeout(previewTimer); previewTimer=null; }
+  signalOff();
+  setTimeout(function(){
+    signalOn();
+    previewTimer=setTimeout(function(){ signalOff(); previewTimer=null; },220);
+  },30);
+}
+function setTone(t,preview){
+  if(t==="normal") t="sine";
+  state.toneType = TONES[t] ? t : "sine";
+  ensureAudio(); syncToneUI();
+  if(preview) previewTone();
+}
+document.querySelectorAll("[data-tone]").forEach(function(b){ b.addEventListener("click",function(){ setTone(b.dataset.tone,true); }); });
+function updateModeUI(){ syncToggleUI(); syncToneUI(); }
+document.getElementById("toggleSound").addEventListener("change",function(){ state.sound=!!this.checked; ensureAudio(); syncToggleUI(); });
+document.getElementById("resetOutputs").addEventListener("click",function(){
+  state.sound=true; state.toneType=DEFAULTS.tone;
+  state.wpm=DEFAULTS.wpm; state.freq=DEFAULTS.freq; state.vol=DEFAULTS.vol; state.keyTh=DEFAULTS.keyTh; state.letterDelay=DEFAULTS.letterDelay;
+  document.getElementById("wpmRange").value=state.wpm; document.getElementById("wpmRange2").value=state.wpm;
+  document.getElementById("wpmLabel").textContent=state.wpm+" WPM"; document.getElementById("wpmLabel2").textContent=state.wpm+" WPM";
+  document.getElementById("freqRange").value=state.freq; document.getElementById("freqLabel").textContent=state.freq+" Hz";
+  document.getElementById("volRange").value=70; document.getElementById("volLabel").textContent="70%";
+  document.getElementById("keyThRange").value=state.keyTh; document.getElementById("keyThLabel").textContent=state.keyTh+" ms";
+  document.getElementById("letterDelayRange").value=state.letterDelay; document.getElementById("letterDelayLabel").textContent=(state.letterDelay/1000).toFixed(1)+" 秒"; document.getElementById("letterDelayNote").textContent=(state.letterDelay/1000).toFixed(1);
+  syncToggleUI(); syncToneUI();
+});
+
+/* tabs */
+document.querySelectorAll(".tabs button").forEach(function(b){
+  b.addEventListener("click",function(){
+    document.querySelectorAll(".tabs button").forEach(function(x){x.classList.remove("active")});
+    b.classList.add("active");
+    document.querySelectorAll(".panel").forEach(function(p){p.classList.remove("active")});
+    document.getElementById("panel-"+b.dataset.tab).classList.add("active");
+  });
+});
+
+/* send */
+var inputText=document.getElementById("inputText");
+function hiraToKata(s){ return s.replace(/[\u3041-\u3096]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)+0x60); }); }
+function textToTokens(text){
+  var map = state.lang==="ja" ? JA : EN;
+  var t = state.lang==="ja" ? hiraToKata(text) : text.toUpperCase();
+  var tokens=[];
+  for(var i=0;i<t.length;i++){ var ch=t[i];
+    if(ch===" "||ch==="　"){ tokens.push({ch:"␣",code:"/",word:true}); continue; }
+    if(map[ch]) tokens.push({ch:ch,code:map[ch]});
+  }
+  return tokens;
+}
+function renderMorse(){
+  var tokens=textToTokens(inputText.value);
+  document.getElementById("morseLine").textContent = tokens.map(function(t){return t.code}).join(" ") || "（対応する文字がありません）";
+  var box=document.getElementById("morseChips"); box.innerHTML="";
+  tokens.forEach(function(t,idx){
+    var d=document.createElement("div"); d.className="morse-chip"; d.id="chip-"+idx;
+    d.innerHTML="<b></b><span></span>"; d.querySelector("b").textContent=t.ch; d.querySelector("span").textContent=t.code;
+    box.appendChild(d);
+  });
+  return tokens;
+}
+inputText.addEventListener("input",renderMorse);
+document.querySelectorAll("[data-phrase]").forEach(function(b){
+  b.addEventListener("click",function(){
+    var p=b.dataset.phrase;
+    if(/[ぁ-ん]/.test(p)){ state.lang="ja"; syncLangSeg(); } else { state.lang="en"; syncLangSeg(); }
+    inputText.value=p; renderMorse();
+  });
+});
+function syncLangSeg(){ document.querySelectorAll("#langSeg button").forEach(function(x){ x.classList.toggle("active",x.dataset.lang===state.lang); }); }
+document.querySelectorAll("#langSeg button").forEach(function(b){ b.addEventListener("click",function(){ state.lang=b.dataset.lang; syncLangSeg(); renderMorse(); }); });
+
+async function playTokens(tokens){
+  if(state.playing) return; ensureAudio();
+  state.playing=true; state.stopFlag=false;
+  document.getElementById("playBtn").disabled=true; document.getElementById("stopBtn").disabled=false;
+  var u=unitMs();
+  for(var i=0;i<tokens.length;i++){
+    if(state.stopFlag) break;
+    var t=tokens[i];
+    var chip=document.getElementById("chip-"+i); if(chip) chip.classList.add("playing");
+    if(t.word){ await sleep(u*4); if(chip) chip.classList.remove("playing"); continue; }
+    for(var j=0;j<t.code.length;j++){
+      if(state.stopFlag) break;
+      var sym=t.code[j]; var dur = sym==="." ? u : u*3;
+      signalOn(); await sleep(dur); signalOff();
+      if(j<t.code.length-1) await sleep(u);
+    }
+    if(chip) chip.classList.remove("playing");
+    if(i<tokens.length-1) await sleep(u*3);
+  }
+  signalOff();
+  state.playing=false;
+  document.getElementById("playBtn").disabled=false; document.getElementById("stopBtn").disabled=true;
+}
+async function playCode(code){
+  ensureAudio(); var u=unitMs();
+  for(var j=0;j<code.length;j++){ var dur= code[j]==="."? u : u*3; signalOn(); await sleep(dur); signalOff(); if(j<code.length-1) await sleep(u); }
+}
+document.getElementById("playBtn").addEventListener("click",function(){ playTokens(renderMorse()); });
+document.getElementById("stopBtn").addEventListener("click",function(){ state.stopFlag=true; signalOff(); });
+document.getElementById("copyBtn").addEventListener("click",function(){
+  var txt=document.getElementById("morseLine").textContent;
+  if(navigator.clipboard) navigator.clipboard.writeText(txt);
+  this.textContent="コピーしました ✓"; var b=this; setTimeout(function(){b.textContent="モールスをコピー"},1500);
+});
+
+/* sliders sync */
+function bindWpm(id,labelId){ var el=document.getElementById(id); el.addEventListener("input",function(){ state.wpm=+this.value; document.getElementById("wpmLabel").textContent=state.wpm+" WPM"; document.getElementById("wpmLabel2").textContent=state.wpm+" WPM"; document.getElementById("wpmRange").value=state.wpm; document.getElementById("wpmRange2").value=state.wpm; }); }
+bindWpm("wpmRange"); bindWpm("wpmRange2");
+document.getElementById("freqRange").addEventListener("input",function(){ state.freq=+this.value; document.getElementById("freqLabel").textContent=state.freq+" Hz"; });
+document.getElementById("volRange").addEventListener("input",function(){ state.vol=this.value/100; document.getElementById("volLabel").textContent=this.value+"%"; });
+document.getElementById("keyThRange").addEventListener("input",function(){ state.keyTh=+this.value; document.getElementById("keyThLabel").textContent=state.keyTh+" ms"; });
+document.getElementById("letterDelayRange").addEventListener("input",function(){ state.letterDelay=+this.value; var s=(state.letterDelay/1000).toFixed(1); document.getElementById("letterDelayLabel").textContent=s+" 秒"; document.getElementById("letterDelayNote").textContent=s; });
+document.getElementById("testSound").addEventListener("click",function(){ playCode("..."); setTimeout(function(){playCode("---")},700); setTimeout(function(){playCode("...")},1900); });
+var colorbarTimer=null;
+document.getElementById("testColorbar").addEventListener("click",function(){
+  ensureAudio();
+  if(!state.sound){ state.sound=true; syncToggleUI(); }
+  if(colorbarTimer){ clearTimeout(colorbarTimer); colorbarTimer=null; signalOff(); toneOverride=null; this.textContent="カラーバー音を2秒聴く（1 kHz）"; return; }
+  var btn=this; toneOverride="colorbar"; signalOn(); btn.textContent="■ 止める（1 kHz 再生中…）";
+  colorbarTimer=setTimeout(function(){ signalOff(); toneOverride=null; colorbarTimer=null; btn.textContent="カラーバー音を2秒聴く（1 kHz）"; },2000);
+});
+
+/* key */
+var keyBuf="", decodedArr=[], pressStart=0, letterTimer=null, wordTimer=null, pressing=false;
+var keyBtn=document.getElementById("keyBtn");
+function flushLetter(){
+  if(!keyBuf) return;
+  var rev = state.lang==="ja" ? REV_JA : REV_EN;
+  var ch = rev[keyBuf] || "？";
+  decodedArr.push(ch); keyBuf=""; renderKey();
+}
+function renderKey(){
+  document.getElementById("keyBuffer").textContent = keyBuf ? keyBuf.replace(/\./g,"・").replace(/-/g,"－") : "　";
+  document.getElementById("keyDecoded").textContent = decodedArr.length ? decodedArr.join("") : "ここに解読結果が表示されます";
+}
+function keyDown(e){ e.preventDefault(); if(pressing) return; pressing=true; ensureAudio(); pressStart=Date.now(); clearTimeout(letterTimer); clearTimeout(wordTimer); keyBtn.classList.add("pressed"); signalOn(); }
+function keyUp(e){ if(e) e.preventDefault(); if(!pressing) return; pressing=false; keyBtn.classList.remove("pressed"); signalOff(); var dur=Date.now()-pressStart; keyBuf += (dur < state.keyTh ? "." : "-"); renderKey();
+  letterTimer=setTimeout(function(){ flushLetter(); wordTimer=setTimeout(function(){ if(decodedArr[decodedArr.length-1]!==" ") { decodedArr.push(" "); renderKey(); } },900); },state.letterDelay);
+}
+keyBtn.addEventListener("pointerdown",keyDown);
+keyBtn.addEventListener("pointerup",keyUp);
+keyBtn.addEventListener("pointerleave",function(){ if(pressing) keyUp(); });
+keyBtn.addEventListener("pointercancel",function(){ if(pressing) keyUp(); });
+document.getElementById("keyClear").addEventListener("click",function(){ keyBuf=""; decodedArr=[]; renderKey(); });
+document.getElementById("keySpace").addEventListener("click",function(){ flushLetter(); decodedArr.push(" "); renderKey(); });
+document.getElementById("keyBack").addEventListener("click",function(){ if(keyBuf) keyBuf=keyBuf.slice(0,-1); else decodedArr.pop(); renderKey(); });
+document.getElementById("keyCopy").addEventListener("click",function(){ flushLetter(); if(navigator.clipboard) navigator.clipboard.writeText(decodedArr.join("")); this.textContent="コピーしました ✓"; var b=this; setTimeout(function(){b.textContent="結果をコピー"},1500); });
+
+/* chart */
+var chartLang="en";
+function renderChart(){
+  var map = chartLang==="ja" ? JA : EN; var g=document.getElementById("chartGrid"); g.innerHTML="";
+  Object.keys(map).forEach(function(k){
+    var b=document.createElement("button"); b.className="cell";
+    b.innerHTML="<b></b><span></span>"; b.querySelector("b").textContent=k; b.querySelector("span").textContent=map[k].replace(/\./g,"・").replace(/-/g,"－");
+    b.addEventListener("click",function(){ playCode(map[k]); });
+    g.appendChild(b);
+  });
+}
+document.querySelectorAll("#chartSeg button").forEach(function(b){ b.addEventListener("click",function(){ chartLang=b.dataset.chart; document.querySelectorAll("#chartSeg button").forEach(function(x){x.classList.toggle("active",x===b)}); renderChart(); }); });
+renderChart();
+
+renderMorse(); updateModeUI();
+</script>
+</body>
+</html>
