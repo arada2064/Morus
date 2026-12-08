@@ -65,6 +65,15 @@ textarea:focus{outline:2px solid var(--amber);border-color:transparent}
 .telegraph:active,.telegraph.pressed{transform:translateY(6px);box-shadow:0 4px 0 color-mix(in srgb, var(--key-bg) 55%, black);background:var(--amber)}
 .telegraph .big{font-size:28px;letter-spacing:.08em}
 .telegraph .small{font-size:12px;opacity:.85;font-weight:700}
+.paddle-row{display:none;gap:12px;max-width:560px;margin:0 auto}
+.paddle-row.show{display:flex}
+.kbd-cap{flex:1;border-radius:20px;background:var(--surface2);border:1.5px solid var(--line);padding:20px 10px 16px;text-align:center;user-select:none;-webkit-user-select:none;transition:background .08s}
+.kbd-cap .kbd-key{display:inline-block;font-family:"IBM Plex Mono",monospace;font-size:26px;font-weight:700;background:var(--surface);border:1.5px solid var(--line);border-bottom-width:4px;border-radius:10px;padding:4px 20px;margin-bottom:10px;line-height:1.2}
+.kbd-cap .big{display:block;font-size:24px;font-weight:900;letter-spacing:.06em}
+.kbd-cap .small{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-top:5px;line-height:1.5}
+.kbd-cap.pressed{background:var(--amber);border-color:var(--amber);color:#fff}
+.kbd-cap.pressed .small{color:#fff;opacity:.9}
+.kbd-cap.pressed .kbd-key{background:rgba(255,255,255,.28);border-color:transparent;color:#fff}
 .buffer{font-family:"IBM Plex Mono",monospace;font-size:32px;letter-spacing:6px;min-height:48px;font-weight:700;color:var(--amber2)}
 .decoded{font-size:22px;line-height:1.6;min-height:64px;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:12px;word-break:break-all}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
@@ -171,14 +180,27 @@ input[type=range]{width:100%;accent-color:var(--amber);height:36px}
     <div class="card">
       <div class="label">Telegraph Key — 手打ちで入力</div>
       <h2>キーを押してモールスを打とう</h2>
-      <p class="note">短く押すと「・（トン）」、長く押すと「－（ツー）」。ボタンを離してから<span id="letterDelayNote">0.5</span>秒経つと1文字に変換されます（設定タブで0.1〜1秒に変更できます）。押している間、信号音が鳴ります。</p>
+      <p class="note" id="keyNoteSingle">短く押すと「・（トン）」、長く押すと「－（ツー）」。ボタンを離してから<span id="letterDelayNote">0.5</span>秒経つと1文字に変換されます（設定タブで0.1〜1秒に変更できます）。押している間、信号音が鳴ります。</p>
+      <p class="note" id="keyNotePaddle" style="display:none">パソコンのキーボードで打ちます。<b>← キーで「・（トン）」、→ キーで「－（ツー）」</b>。押し続けると速度（WPM）に合わせて連続で打てて、両方押すと ・と－ が交互に出ます。<b>両方のキーを離して入力がなくなると、その瞬間に1文字に変換されます</b>（変換までの時間は待ちません）。この打鍵画面を開いているときだけ効きます。</p>
       <div class="buffer" id="keyBuffer">　</div>
       <div class="decoded" id="keyDecoded">ここに解読結果が表示されます</div>
-      <div class="key-area">
+      <div class="key-area" id="singleKeyArea">
         <button class="telegraph" id="keyBtn" aria-label="モールスキー">
           <span class="big">・－ 電鍵キー</span>
           <span class="small">押している間 信号ON — 短く＝・　長く＝－</span>
         </button>
+      </div>
+      <div class="paddle-row" id="paddleRow" aria-hidden="true">
+        <div class="kbd-cap" id="paddleL">
+          <span class="kbd-key">←</span>
+          <span class="big">・ トン</span>
+          <span class="small">キーボードの左キー — 短点（押し続けると連続）</span>
+        </div>
+        <div class="kbd-cap" id="paddleR">
+          <span class="kbd-key">→</span>
+          <span class="big">－ ツー</span>
+          <span class="small">キーボードの右キー — 長点（押し続けると連続）</span>
+        </div>
       </div>
       <div class="controls" style="justify-content:center">
         <button class="btn" id="keyClear">クリア</button>
@@ -218,12 +240,19 @@ input[type=range]{width:100%;accent-color:var(--amber);height:36px}
           </span>
           <span class="switch"><input type="checkbox" id="toggleSound" checked aria-label="音のオンオフ"><span class="track"></span></span>
         </label>
+        <label class="toggle-card" id="card-paddle">
+          <span class="t-main">
+            <span class="t-title">パドル機能 <span class="t-state" id="state-paddle">OFF</span></span>
+            <span class="t-desc">ONにすると、パソコンのキーボードで打鍵できます。←キーで「・（トン）」、→キーで「－（ツー）」。押し続けると速度（WPM）に合わせて連続で打てて、両方押すと ・と－ が交互に出ます。両方のキーを離して入力がなくなると、その瞬間に文字へ変換されます。打鍵画面を開いているときだけ効きます。</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="togglePaddle" aria-label="パドル機能のオンオフ"><span class="track"></span></span>
+        </label>
       </div>
 
       <div class="controls" style="margin-top:12px">
         <button class="btn" id="resetOutputs">初期設定に戻す</button>
       </div>
-      <p class="note" style="margin-top:8px">初期設定は <b>音：ON</b>、音色：サイン波（いつものモールス音）、速度 18 WPM、周波数 600 Hz、音量 70%、打鍵判定 240 ms、文字変換までの時間 0.5 秒 です。</p>
+      <p class="note" style="margin-top:8px">初期設定は <b>音：ON</b>、<b>パドル機能：OFF</b>、音色：サイン波（いつものモールス音）、速度 18 WPM、周波数 600 Hz、音量 70%、打鍵判定 240 ms、文字変換までの時間 0.5 秒 です。</p>
     </div>
 
     <div class="card">
@@ -302,9 +331,9 @@ input[type=range]{width:100%;accent-color:var(--amber);height:36px}
       <p class="note">これより短く押すと「・」、長く押すと「－」になります。押しにくい場合は数値を大きくしてください。</p>
       <div class="slider-row"><span>文字に変換するまでの時間（キーを離してから）</span><span id="letterDelayLabel">0.5 秒</span></div>
       <input type="range" id="letterDelayRange" min="100" max="1000" step="100" value="500">
-      <p class="note">キーを離してからこの時間が経つと、それまで打った ・と－ が1文字に変換されます。0.1〜1秒の間で0.1秒きざみに変えられます。短くするとテンポよく打てますが、次の符号を打ち始めるまでの間隔も短くなります。</p>
+      <p class="note">キーを離してからこの時間が経つと、それまで打った ・と－ が1文字に変換されます。0.1〜1秒の間で0.1秒きざみに変えられます。短くするとテンポよく打てますが、次の符号を打ち始めるまでの間隔も短くなります。パドルモードではこの時間は使われず、両方のキーを離した瞬間に変換されます。</p>
       <h3>設定の扱いについて</h3>
-      <p class="note">音のON・OFF、音色（サイン波／三角波／矩形波／ノコギリ波／やわらかクリック／カラーバー）、速度・周波数・音量・打鍵判定・文字変換までの時間（0.1〜1秒）はすべての画面（送信・打鍵・一覧）に共通で適用されます。カラーバーの音を選んだときだけ、周波数は基準トーンの 1 kHz（1000 Hz）固定になります。それ以外の音色は 350〜3000 Hz の範囲で変えられます。音は端末のスピーカー／イヤホンから出ます。マナーモード中は iPhone では音が出ない場合があるのでご注意ください。</p>
+      <p class="note">音のON・OFF、パドル機能のON・OFF、音色（サイン波／三角波／矩形波／ノコギリ波／やわらかクリック／カラーバー）、速度・周波数・音量・打鍵判定・文字変換までの時間（0.1〜1秒）はすべての画面（送信・打鍵・一覧）に共通で適用されます。パドル使用中は、押し続けたときの連続打鍵の速さに「速度（WPM）」が使われ、文字変換までの時間は使われず両方のキーを離した瞬間に変換されます。カラーバーの音を選んだときだけ、周波数は基準トーンの 1 kHz（1000 Hz）固定になります。それ以外の音色は 350〜3000 Hz の範囲で変えられます。音は端末のスピーカー／イヤホンから出ます。マナーモード中は iPhone では音が出ない場合があるのでご注意ください。</p>
     </div>
   </section>
 
@@ -327,8 +356,8 @@ var TONES={
   colorbar:{label:"カラーバーの音",wave:"sine",gain:1,freqScale:1}
 };
 var TONE_KEYS=Object.keys(TONES);
-var DEFAULTS={wpm:18,freq:600,vol:0.7,keyTh:240,letterDelay:500,tone:"sine"};
-var state={lang:"en", sound:true, toneType:DEFAULTS.tone, wpm:DEFAULTS.wpm, freq:DEFAULTS.freq, vol:DEFAULTS.vol, keyTh:DEFAULTS.keyTh, letterDelay:DEFAULTS.letterDelay, playing:false, stopFlag:false};
+var DEFAULTS={wpm:18,freq:600,vol:0.7,keyTh:240,letterDelay:500,tone:"sine",paddle:false};
+var state={lang:"en", sound:true, paddle:DEFAULTS.paddle, toneType:DEFAULTS.tone, wpm:DEFAULTS.wpm, freq:DEFAULTS.freq, vol:DEFAULTS.vol, keyTh:DEFAULTS.keyTh, letterDelay:DEFAULTS.letterDelay, playing:false, stopFlag:false};
 var toneOverride=null;
 
 var audioCtx=null, osc=null, gainNode=null, osc2=null, gainNode2=null;
@@ -414,10 +443,22 @@ function setTone(t,preview){
   if(preview) previewTone();
 }
 document.querySelectorAll("[data-tone]").forEach(function(b){ b.addEventListener("click",function(){ setTone(b.dataset.tone,true); }); });
-function updateModeUI(){ syncToggleUI(); syncToneUI(); }
+function syncPaddleUI(){
+  var on=!!state.paddle;
+  document.getElementById("togglePaddle").checked=on;
+  document.getElementById("card-paddle").classList.toggle("is-on",on);
+  document.getElementById("state-paddle").textContent= on ? "ON" : "OFF";
+  document.getElementById("paddleRow").classList.toggle("show",on);
+  document.getElementById("singleKeyArea").style.display= on ? "none" : "";
+  document.getElementById("keyNoteSingle").style.display= on ? "none" : "";
+  document.getElementById("keyNotePaddle").style.display= on ? "" : "none";
+  if(!on) stopKeyer();
+}
+function updateModeUI(){ syncToggleUI(); syncToneUI(); syncPaddleUI(); }
 document.getElementById("toggleSound").addEventListener("change",function(){ state.sound=!!this.checked; ensureAudio(); syncToggleUI(); });
+document.getElementById("togglePaddle").addEventListener("change",function(){ state.paddle=!!this.checked; ensureAudio(); syncPaddleUI(); });
 document.getElementById("resetOutputs").addEventListener("click",function(){
-  state.sound=true; state.toneType=DEFAULTS.tone;
+  state.sound=true; state.paddle=DEFAULTS.paddle; state.toneType=DEFAULTS.tone;
   state.wpm=DEFAULTS.wpm; state.freq=DEFAULTS.freq; state.vol=DEFAULTS.vol; state.keyTh=DEFAULTS.keyTh; state.letterDelay=DEFAULTS.letterDelay;
   document.getElementById("wpmRange").value=state.wpm; document.getElementById("wpmRange2").value=state.wpm;
   document.getElementById("wpmLabel").textContent=state.wpm+" WPM"; document.getElementById("wpmLabel2").textContent=state.wpm+" WPM";
@@ -425,7 +466,7 @@ document.getElementById("resetOutputs").addEventListener("click",function(){
   document.getElementById("volRange").value=70; document.getElementById("volLabel").textContent="70%";
   document.getElementById("keyThRange").value=state.keyTh; document.getElementById("keyThLabel").textContent=state.keyTh+" ms";
   document.getElementById("letterDelayRange").value=state.letterDelay; document.getElementById("letterDelayLabel").textContent=(state.letterDelay/1000).toFixed(1)+" 秒"; document.getElementById("letterDelayNote").textContent=(state.letterDelay/1000).toFixed(1);
-  syncToggleUI(); syncToneUI();
+  syncToggleUI(); syncToneUI(); syncPaddleUI();
 });
 
 /* tabs */
@@ -435,6 +476,7 @@ document.querySelectorAll(".tabs button").forEach(function(b){
     b.classList.add("active");
     document.querySelectorAll(".panel").forEach(function(p){p.classList.remove("active")});
     document.getElementById("panel-"+b.dataset.tab).classList.add("active");
+    if(b.dataset.tab!=="key" && typeof stopKeyer==="function") stopKeyer();
   });
 });
 
@@ -546,6 +588,75 @@ keyBtn.addEventListener("pointerdown",keyDown);
 keyBtn.addEventListener("pointerup",keyUp);
 keyBtn.addEventListener("pointerleave",function(){ if(pressing) keyUp(); });
 keyBtn.addEventListener("pointercancel",function(){ if(pressing) keyUp(); });
+
+/* paddle — キーボードの ←キー＝・（トン）／→キー＝－（ツー）のエレクトリックキーヤー */
+var padL=false, padR=false, keyerTimer=null, keyerRunning=false, lastElem=null;
+function stopKeyer(){
+  padL=false; padR=false; keyerRunning=false; lastElem=null;
+  if(keyerTimer){ clearTimeout(keyerTimer); keyerTimer=null; }
+  var pl=document.getElementById("paddleL"), pr=document.getElementById("paddleR");
+  if(pl) pl.classList.remove("pressed"); if(pr) pr.classList.remove("pressed");
+  signalOff();
+}
+function scheduleLetterFlush(){
+  clearTimeout(letterTimer); clearTimeout(wordTimer);
+  letterTimer=setTimeout(function(){ flushLetter(); wordTimer=setTimeout(function(){ if(decodedArr[decodedArr.length-1]!==" ") { decodedArr.push(" "); renderKey(); } },900); },state.letterDelay);
+}
+function keyerStep(){
+  if(!padL && !padR){ keyerRunning=false; keyerTimer=null; return; }
+  var elem;
+  if(padL && padR) elem = (lastElem==="." ? "-" : ".");
+  else elem = padL ? "." : "-";
+  lastElem=elem;
+  keyBuf+=elem; renderKey();
+  clearTimeout(letterTimer); clearTimeout(wordTimer);
+  signalOn();
+  var dur = elem==="." ? unitMs() : unitMs()*3;
+  keyerTimer=setTimeout(function(){
+    signalOff();
+    keyerTimer=setTimeout(function(){
+      if(keyBuf) scheduleLetterFlush();
+      keyerStep();
+    }, unitMs());
+  }, dur);
+}
+function paddlePress(side){
+  ensureAudio();
+  if(side==="L"){ padL=true; document.getElementById("paddleL").classList.add("pressed"); }
+  else { padR=true; document.getElementById("paddleR").classList.add("pressed"); }
+  if(!keyerRunning){ keyerRunning=true; lastElem=null; keyerStep(); }
+}
+function paddleRelease(side){
+  if(side==="L"){ padL=false; document.getElementById("paddleL").classList.remove("pressed"); }
+  else { padR=false; document.getElementById("paddleR").classList.remove("pressed"); }
+  /* パドルモードでは、両キーを離して入力がなくなった瞬間に文字変換する（変換までの時間は待たない） */
+  if(!padL && !padR && keyBuf){
+    clearTimeout(letterTimer); clearTimeout(wordTimer);
+    flushLetter();
+    wordTimer=setTimeout(function(){ if(decodedArr[decodedArr.length-1]!==" ") { decodedArr.push(" "); renderKey(); } },900);
+  }
+}
+/* パドル入力は画面のボタンではなく、パソコンのキーボードの ← / → キーで受ける */
+function paddleKeyActive(){
+  if(!state.paddle) return false;
+  if(!document.getElementById("panel-key").classList.contains("active")) return false;
+  var t=document.activeElement;
+  if(t && (t.tagName==="TEXTAREA" || t.tagName==="INPUT" || t.tagName==="SELECT")) return false;
+  return true;
+}
+document.addEventListener("keydown",function(e){
+  if(e.key!=="ArrowLeft" && e.key!=="ArrowRight") return;
+  if(!paddleKeyActive()) return;
+  e.preventDefault();
+  if(e.repeat) return;
+  paddlePress(e.key==="ArrowLeft" ? "L" : "R");
+});
+document.addEventListener("keyup",function(e){
+  if(e.key!=="ArrowLeft" && e.key!=="ArrowRight") return;
+  if(!state.paddle) return;
+  paddleRelease(e.key==="ArrowLeft" ? "L" : "R");
+});
+window.addEventListener("blur",function(){ if(state.paddle) stopKeyer(); });
 document.getElementById("keyClear").addEventListener("click",function(){ keyBuf=""; decodedArr=[]; renderKey(); });
 document.getElementById("keySpace").addEventListener("click",function(){ flushLetter(); decodedArr.push(" "); renderKey(); });
 document.getElementById("keyBack").addEventListener("click",function(){ if(keyBuf) keyBuf=keyBuf.slice(0,-1); else decodedArr.pop(); renderKey(); });
